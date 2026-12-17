@@ -67,16 +67,13 @@ namespace SimpleApplication.Client
 
         private string _staus2 = string.Empty;
 
-        private void Invoke1_OnClick(object sender, RoutedEventArgs e)
+        private async void Invoke1_OnClick(object sender, RoutedEventArgs e)
         {
             try
             {
                 Status1 = string.Format("starting Invoke 1");
-                var res = _ctx.AddOne(23);
-                res.Completed += (o, args) =>
-                {
-                    Status1 = string.Format("AddOneTaskAsync(23) = {0}", res.Value);
-                };
+                var res = await _ctx.AddOneAsync(23);
+                Status1 = string.Format("AddOneTaskAsync(23) = {0}", res.Value);
             }
             catch (Exception ex)
             {
@@ -201,32 +198,33 @@ namespace SimpleApplication.Client
                 textBox.Text = string.Format("{0} loaded {1} entities successfully", operation, res.Entities.Count());
         }
 
-        private static void UpdateResults<T>(InvokeOperation<T> res, TextBlock textBox, string operation)
+        private static void UpdateResults<T>(Task<InvokeResult<T>> res, TextBlock textBox, string operation)
         {
-            if (res.HasError)
+            if (res.Exception is { } ex)
             {
-                res.MarkErrorAsHandled();
                 textBox.Text = string.Format("{0} had error of type {1} with message '{2}'",
                         operation,
-                        res.Error.GetType(),
-                        res.Error.Message);
+                        ex.GetType(),
+                        ex.Message);
             }
             else
-                textBox.Text = string.Format("{0} invoked successfully with result {1}", operation, res.Value);
+                textBox.Text = string.Format("{0} invoked successfully with result {1}", operation, res.Result.Value);
         }
 
         private void InvokeComplex_OnClick(object sender, RoutedEventArgs e)
         {
             ComplexType2 c = new ComplexType2 { A = 23, B = "Lite text" };
-            _ctx.GetRangeWithComplexParameterPOST(c, 23, "heJ", res =>
-            {
-                UpdateResults(res, _invokeComplexRes1, "GetRangeWithComplexParameterPOST");
-            }, null);
+            _ctx.GetRangeWithComplexParameterPOSTAsync(c, 23, "heJ")
+                .ContinueWith(res =>
+                {
+                    UpdateResults(res, _invokeComplexRes1, "GetRangeWithComplexParameterPOST");
+                }, TaskScheduler.FromCurrentSynchronizationContext());
 
-            _ctx.GetRangeWithComplexParameterGET(c, 23, "heJ", res =>
-            {
-                UpdateResults(res, _invokeComplexRes2, "GetRangeWithComplexParameterGET");
-            }, null);
+            _ctx.GetRangeWithComplexParameterGETAsync(c, 23, "heJ")
+                .ContinueWith(res =>
+                {
+                    UpdateResults(res, _invokeComplexRes2, "GetRangeWithComplexParameterGET");
+                }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 
         private void Login_OnClick(object sender, RoutedEventArgs e)
